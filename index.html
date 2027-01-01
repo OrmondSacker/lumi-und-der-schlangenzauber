@@ -1,0 +1,162 @@
+<!doctype html><html lang="de"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Lumi und der Schlangenzauber</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at top,#352455,#100f24 80%);color:#fff3dc;font: bold clamp(13px,1.5vw,19px) system-ui;min-height:100vh;display:grid;place-items:center}main{width:min(96vw,137vh,1240px);padding:10px 0}header,footer,section{display:flex;align-items:center;gap:12px;flex-wrap:wrap;justify-content:space-between}h1{font: bold clamp(20px,3vw,40px) Georgia;margin:0;color:#ffda80;text-shadow:0 3px #833d64}span{color:#8df5d9}button{background:#45346f;color:inherit;font:inherit;border:2px solid #8767bd;border-radius:10px;padding:7px 13px;cursor:pointer}button:hover{background:#694799}canvas{width:100%;display:block;image-rendering:pixelated;cursor:pointer;border-radius:6px;box-shadow:0 0 0 3px #9270bb,0 0 0 6px #30214c;margin:15px 0;touch-action:manipulation}section{margin-top:10px;color:#d9c9ee;font-size:.85em}footer{min-height:42px}#msg{color:#ffdc89}dialog{background:#241c40;color:inherit;border:3px solid #d5abfc;border-radius:16px;max-width:min(90vw,530px);line-height:1.55}dialog::backdrop{background:#09051aca}h2{color:#ffd47d;margin:0}p{font-weight:500}@media(max-width:700px){main{width:96vw}header,section,footer{gap:6px}button{padding:5px} }
+</style>
+<main><header><h1>☾ Lumi und der Schlangenzauber</h1><button id="help">? Anleitung</button></header>
+<canvas width="992" height="544" aria-label="Labyrinth mit Eingang unten links und Zauberküche oben rechts"></canvas>
+<footer><div id="msg" role="status"></div><button id="act">Kescher / Brauen</button></footer>
+<section><span id="bag"></span><div>Klicken oder Pfeiltasten · Leertaste für Aktionen</div></section></main>
+<dialog><h2 id="title">Lumis Zauberbuch</h2><p id="info"></p><button id="back">Weiterspielen</button> <button id="reset">Neu starten</button></dialog>
+<script>
+const $=s=>document.querySelector(s),c=$('canvas'),g=c.getContext('2d'),dlg=$('dialog'),W=31,H=17,D=[1,-1,W,-W],start=15*W,door=5*W+22,pot=5*W+26,X=i=>i%W,Y=i=>Math.floor(i/W),room=i=>X(i)>22&&Y(i)<10,dist=(a,b)=>Math.hypot(X(a)-X(b),Y(a)-Y(b))
+let seed=47;function rand(){seed=seed*16807%2147483647;return seed/2147483647}
+let floor=new Set([start]),maze=i=>X(i)>0&&X(i)<30&&Y(i)>0&&Y(i)<16&&(X(i)<22||Y(i)>10)
+function dig(i){floor.add(i);let ds=D.slice();while(ds.length){let d=ds.splice(Math.floor(rand()*ds.length),1)[0],j=i+2*d;if(maze(j)&&!floor.has(j)&&dist(i,j)==2){floor.add(i+d);dig(j)}}}
+dig(start+1)
+for(let i=0;i<W*H;i++)if(maze(i)&&!floor.has(i)&&X(i)%2!=Y(i)%2&&rand()<.23)floor.add(i)
+for(let y=1;y<=9;y++)for(let x=23;x<=29;x++)floor.add(y*W+x)
+floor.add(door)
+const key=3*W+3,net=13*W+27,nest=9*W+15,herbs=['Mondtau','Sternenstaub','Rosenblüte','Minzblatt','Sonnenfunke']
+let cargo,potion,result,resultEnd,follow=[];let p,snake,items,paint,flies,k,n,shield,count,freeze,grace,win,path,active,tick,next,enemy,flash,notice,until,held,trail
+function init(){
+p=start;snake=nest;trail=[snake];items=new Map([[key,'key'],[net,'net'],...[7*W+5,3*W+17,15*W+19].map(i=>[i,'sword']),...[11*W+9,1*W+11,9*W+19].map(i=>[i,'gem'])])
+paint=new Set([p]);cargo=null;potion=false;resultEnd=0;follow=[]
+let values=[1,2,3,4,5,...Array(10).fill(0)]
+flies=Array.from({length:15},(_,i)=>({v:values.splice(Math.floor(Math.random()*values.length),1)[0],i,phase:Math.random()*6.28}))
+flutter()
+k=n=win=active=false;shield=count=freeze=grace=tick=next=flash=until=held=0;enemy=650;path=[]
+}
+init()
+function flutter(){
+for(let f of flies){
+let t=tick*.001*(.55+f.i%4*.09)+f.phase
+f.x=26+2.85*Math.sin(t+f.i)
+f.y=5+3.8*Math.sin(t*1.29+f.i*2)
+if(Math.hypot(f.x-26,f.y-5)<1.07){
+let a=Math.atan2(f.y-5,f.x-26);f.x=26+1.07*Math.cos(a);f.y=5+1.07*Math.sin(a)}
+}}
+function nearFly(f,x=X(p),y=Y(p)){return Math.hypot(f.x-x,f.y-y)}
+function say(t){notice=t;until=tick+2200}
+function route(a,b,bad=false){
+let q=[a],prev=new Map([[a,null]])
+for(let i of q){if(i===b){let r=[];while(i!==a){r.push(i);i=prev.get(i)}return r.reverse()}
+for(let d of D){let j=i+d;if(floor.has(j)&&dist(i,j)==1&&!prev.has(j)&&(j!==door||k&&!bad)&&(!bad||j!==start)){prev.set(j,i);q.push(j)}}}return []
+}
+function hit(){if(potion||p!==snake||tick<freeze||tick<grace||win)return
+if(shield){shield--;freeze=tick+4500;say('Dein Schwert schützt dich!')}else{p=start;path=[];held=0;say('Erwischt! Deine Schätze bleiben bei dir.')}
+snake=nest;trail=[snake];grace=tick+2500}
+function move(j){if(!floor.has(j)||dist(j,p)!==1)return
+if(j===door&&!k){say('Die Tür braucht den goldenen Schlüssel.');return}
+if(win&&!room(p)&&p!==door)follow.push(p);p=j;paint.add(p);let a=items.get(p);items.delete(p)
+if(a==='key'){k=true;say('Die Tür zur Zauberküche ist offen!')}
+if(a==='net'){n=true;say('Jetzt kannst du Falter fangen!')}
+if(a==='gem'){freeze=tick+9000;say('Eiszauber! Die Schlange schläft 9 Sekunden.')}
+if(win)freeze=0;if(a==='sword'){shield++;say('Ein Schwert schützt dich einmal.')}
+hit()}
+function action(target){
+if(win||dlg.open)return
+if(potion){
+if(room(p)||p===door||dist(p,snake)>1.1){say('Geh im Labyrinth direkt zum Schlangenkopf.');return}
+win=true;path=[];held=freeze=0;enemy=100;trail=[snake];show(true);return}
+if(!room(p)){say('Geh in die Zauberküche.');return}
+if(!n){say('Hol zuerst den Kescher unten rechts!');return}
+if(cargo){
+if(dist(p,pot)>1.1){say('Bring deinen Falter zum Kessel.');return}
+let v=cargo.v;cargo=null;result=!!v;resultEnd=tick+1700
+if(v){count++;say('✓ '+herbs[v-1]+' passt!  '+count+' / 5'+(count===5?' – Trank fertig!':''))}
+else say('✗ Keine passende Zutat. Versuch es noch einmal!')
+return}
+if(count===5){
+if(dist(p,pot)>1.1){say('Hol den Trank am Kessel ab.');return}
+potion=true;freeze=0;say('Trank abgefüllt! Zurück zur Schlange.');return}
+flash=tick+290
+let f=target||flies.slice().sort((a,b)=>nearFly(a)-nearFly(b))[0]
+if(!f||nearFly(f)>1.32){say('Daneben! Versuch es näher am Falter.');return}
+cargo=f;flies.splice(flies.indexOf(f),1);say('Gefangen! Bring ihn zum Kessel.')
+}
+function show(end=false){held=0;path=[];$('#title').textContent=end?'♥ Der Zauber ist gelöst!':'Lumis Zauberbuch'
+$('#info').textContent=end?'Die Schlange hat den Trank getrunken! Sie folgt dir jetzt durch die Gänge und wartet vor der Küche auf dich.': 'Laufe mit den Pfeiltasten oder klicke auf einen Gang. Sammle Schlüssel und Kescher. Die Schlange schickt dich zum Eingang zurück. Schwerter schützen einmal, Edelsteine lassen sie schlafen. In der Küche fliegen 15 Falter. Fang einen mit der Leertaste oder klicke ihn an. Er kann dir unterwegs entwischen! Bring jeden Fang einzeln zum Kessel und klicke darauf oder drücke daneben die Leertaste. Nur fünf Falter haben eine passende Zutat. Fülle den fertigen Trank mit einer weiteren Aktion ab. Jetzt kannst du gefahrlos zum Schlangenkopf gehen. Klicke ihn an oder drücke direkt daneben die Leertaste.'
+dlg.showModal()}
+$('#help').onclick=()=>show();$('#back').onclick=()=>dlg.close();$('#reset').onclick=()=>{init();dlg.close()};$('#act').onclick=()=>action()
+const dirs={ArrowLeft:-1,ArrowRight:1,ArrowUp:-W,ArrowDown:W,a:-1,d:1,w:-W,s:W}
+onkeydown=e=>{if(dlg.open)return;if(e.code==='Space'){e.preventDefault();if(!e.repeat)action()}if(dirs[e.key]){e.preventDefault();if(!e.repeat){held=dirs[e.key];active=true;path=[];move(p+held);next=tick+170}}}
+onkeyup=e=>{if(dirs[e.key]===held)held=0};onblur=()=>held=0
+c.onclick=e=>{let b=c.getBoundingClientRect(),j=Math.floor((e.clientX-b.left)*W/b.width)+W*Math.floor((e.clientY-b.top)*H/b.height)
+if(!floor.has(j))return
+if(!k&&(room(j)||j===door)){say('Finde zuerst den goldenen Schlüssel.');return}
+held=0;active=true
+let target=room(j)&&!cargo&&count<5?flies.findLast(f=>nearFly(f,(e.clientX-b.left)*W/b.width-.5,(e.clientY-b.top)*H/b.height-.5)<.59):null
+let give=potion&&!win&&j===snake
+if(target)j=Math.round(target.y)*W+Math.round(target.x)
+path=route(p,j)
+if(target&&nearFly(target)<=1.32&&room(p)||give&&dist(p,snake)<=1.1&&p!==door||!target&&(cargo||count===5)&&j===pot&&dist(p,pot)<=1.1){path=[];action(target);return}
+path.auto=target||give||j===pot&&(cargo||count===5)
+path.target=target
+if(!path.length&&path.auto)action(target)}
+const ink='#201932',gold='#ffd358',mint='#64ffcf',white='#fff9df'
+function rect(x,y,w,h,color){g.fillStyle=color;g.fillRect(Math.round(x),Math.round(y),w,h)}
+function at(i,fn){g.save();g.translate(X(i)*32,Y(i)*32);fn();g.restore()}
+function sprite(rows,pal,z=2){rows.split('/').forEach((r,y)=>[...r].forEach((v,x)=>{if(pal[v])rect(x*z,y*z,z,z,pal[v])}))}
+const pal={x:ink,y:gold,w:white,p:'#9949dc',l:'#d68bff',b:'#29316d',f:'#ffca98',r:'#b84966',c:'#6cecff',g:mint}
+function star(x,y,col){rect(x-3,y,8,2,col);rect(x,y-3,2,8,col)}
+function witch(){
+rect(3,28,26,4,ink)
+sprite('........xxx/......xxplx/.....xplpx/....xplpppx/...xpppppppx/...xyybybyyx/.xxppppppppxx..y/xllllllllllllx.y/..xrrffffrrx..yp/..xrfwfxffrx..y/..xrfxffxfrx.y/...xbfyffbxxy/..xbppyyppfyx/.xbplpbbppbx/xbbppyppyppbx/..xxx..xxx',pal);star(29,12,white)}
+function item(a){
+if(a==='key'){rect(2,5,16,16,ink);rect(4,7,13,12,gold);rect(8,10,5,6,ink);rect(16,12,15,5,gold);rect(26,16,4,7,gold);rect(20,16,3,5,gold);star(5,6,white)}
+if(a==='net'){for(let i=0;i<10;i++)rect(3+i,28-i,4,3,gold);g.translate(8,1);sprite('..xxxxxxx./.xwwwwwwwx/xwcwcwcwcwx/xwcwcwcwcwx/xwwcwcwcwwx/.xwwcwcwwx/..xwwcwwx/...xwwwx/....xxx',pal)}
+if(a==='gem')sprite('.....cccccc/...ccwwwwcccc/..cwwwwccccccc/..cccccccccccc/...cppllllppc/....cpllllpc/.....cpllp c/......cppc/.......cc',pal)
+if(a==='sword')sprite('.............ww/............wcw/...........wcw/..........wcw/.........wcw/........wcw/....y..wcw/....yywcw/.....yyw/.....pyy/....p..yy/...p/..y',pal)}
+function tile(i){
+let x=X(i),y=Y(i),r=(i*179%101),inside=room(i)
+if(!floor.has(i)){
+let edge=!x||!y||x===30||y===16||x===22&&y<10||x>=22&&y===10
+rect(0,0,32,32,edge?'#36244d':'#393c50')
+rect(1,1,30,24,edge?'#644683':'#676a7b');rect(2,2,28,3,edge?'#9264ae':'#9193a0')
+rect(3,7,26,15,edge?'#594079':'#777a89')
+rect(1,25,30,4,edge?'#492d63':'#505366')
+if(r<50){rect(5,8,6,3,'#ffffff27');rect(11,11,3,3,'#ffffff27')}
+if(edge&&r<32){rect(6,14,9,6,'#32957e');rect(15,9,10,7,'#57c38f');star(15,16,r<16?gold:'#f88acc')}
+return}
+let col=inside?((x+y)%2?'#663a67':'#56345e'):paint.has(i)?'hsl('+((x*9+y*14+135)%360)+' 60% 48%)':'#bcbcc4'
+rect(0,0,32,32,col);rect(1,1,30,30,'#ffffff0d');rect(5+r%13,6+r%16,5,3,'#17132622')
+if(!floor.has(i-W))rect(0,0,32,5,'#22193344')
+if(inside&&r<33)star(16,16,'#a16a96')
+}
+function draw(){
+for(let i=0;i<W*H;i++)at(i,()=>tile(i))
+for(let j of path)at(j,()=>rect(14,14,5,5,white))
+for(let [i,a] of items)at(i,()=>{if(a==='key'||a==='net'||dist(i,p)<2.6){rect(1,1,30,30,'#322447');item(a)}else if(Math.sin(tick/430+i)>.75)star(16,16,white)})
+at(door,()=>{if(!k){rect(0,0,32,32,ink);for(let x=3;x<30;x+=7)rect(x,2,6,30,'#a85546');rect(10,6,12,13,gold);rect(13,9,6,9,ink);rect(7,14,18,12,gold);rect(14,17,4,6,ink)}else{rect(0,0,32,3,gold);rect(0,29,32,3,gold)}})
+at(pot,()=>{rect(3,27,26,4,'#ff8150');rect(4,10,24,17,ink);rect(7,15,17,8,'#393253');rect(1,7,30,6,ink);rect(4,7,24,4,mint);rect(8,15,4,5,'#8a79a7');for(let j=0;j<3;j++)rect(6+j*8,4-(tick/95+j*6)%17,4,4,mint)})
+if(tick<resultEnd)at(pot,()=>{for(let i=0;i<8;i++)star(16+21*Math.cos(i*.785),16+21*Math.sin(i*.785),result?mint:'#ff6969')})
+for(let f of flies)at(0,()=>{let t=tick/550+f.i;g.translate(Math.round(f.x*32),Math.round(f.y*32));let w=Math.round(8+3*Math.sin(t*5)),col=['#ff86be','#6befff','#fbbe51','#bd91ff','#86ee98'][f.i%5];for(let s of [-1,1]){g.save();g.translate(16,0);g.scale(s,1);rect(1,5,w+2,13,ink);rect(2,6,w,10,col);rect(2,17,w-1,8,col);rect(5,8,3,4,white);rect(4,19,3,3,gold);rect(3,4,2,3,ink);g.restore()}rect(14,9,4,14,ink)})
+let skin=tick<freeze?'#56caff':'#57d564'
+for(let j=trail.length-1;j>=0;j--)at(trail[j],()=>{rect(3,4,26,25,ink);rect(5,5,22,21,skin);rect(7,7,18,4,'#ffffff58');rect(10,14,12,6,"#ffffff55")})
+at(snake,()=>{for(let x of [6,19]){rect(x,13,7,8,white);rect(x+2,15,4,5,ink)}rect(13,23,6,7,'#ec456b')
+for(let a=0;a<4;a++){let x=1+a*8;rect(x,-6,7,14,ink);if(win){rect(x+1,-2,5,4,'#ff659e');rect(x+2,2,3,2,'#ff659e')}else{rect(x+2,-5,3,7,gold);rect(x+2,4,3,3,gold)}}})
+at(p,()=>{witch();if(tick<flash){g.translate(12,-10);item('net')}})
+if(cargo||potion&&!win)at(p,()=>{rect(20,-6,16,16,ink);if(cargo){rect(22,-3,5,10,gold);rect(29,-3,5,10,gold)}else{rect(26,-5,4,6,gold);rect(23,0,10,8,mint)}})
+$('#act').textContent=win?'♥ Freunde':potion?'Trank geben':cargo?'Falter prüfen':count===5?'Trank abfüllen':'Kescher'
+$('#act').disabled=win
+$('#bag').textContent=(k?'✓':'○')+' Schlüssel   ·   '+(n?'✓':'○')+' Kescher   ·   Schutz '+shield+'   ·   Zutaten '+count+'/5'+(cargo?' · Falter im Netz':'')+(tick<freeze?'   ❄ '+Math.ceil((freeze-tick)/1000)+' s':'')
+$('#msg').textContent=win?'♥ Die Schlange folgt dir durchs Labyrinth!':tick<until?notice:potion?'Gib der Schlange den Trank am Kopf.':cargo?'Zum Kessel! Lass deinen Falter prüfen.':count===5?'Fülle den Trank am Kessel ab.':!k&&!n?'Finde Schlüssel und Kescher!':!k?'Such den Schlüssel oben links.':!n?'Such den Kescher unten rechts.':!room(p)?'Geh durch die Tür oben rechts.':'Fang einen Falter und bring ihn zum Kessel!'
+}
+let last=0
+function frame(t){let dt=Math.min(60,t-last);last=t
+if(!dlg.open&&!document.hidden){
+tick+=dt;flutter()
+if((held||path.length)&&tick>=next){next=tick+135;move(held?p+held:path.shift());if(!path.length&&path.auto){path.auto=false;action(path.target)}}
+if(win&&(enemy-=dt)<=0){enemy=115
+while(follow[0]===snake)follow.shift()
+let j=follow.shift()
+if(j!==undefined){snake=j;trail.unshift(j);trail.length=Math.min(5,trail.length)}}
+if(active&&!win&&tick>=freeze&&(enemy-=dt)<=0){enemy=475
+let target=room(p)||p===door||p===start||tick<grace?nest:p
+let j=potion&&dist(p,snake)<=1.1?null:route(snake,target,true)[0];if(j){snake=j;trail.unshift(j);trail.length=Math.min(5,trail.length);hit()}}
+draw()}
+requestAnimationFrame(frame)}
+requestAnimationFrame(frame)
+</script></html>
+
+

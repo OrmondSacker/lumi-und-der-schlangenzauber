@@ -1,9 +1,33 @@
 <!doctype html><html lang="de"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Lumi und der Schlangenzauber</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at top,#352455,#100f24 80%);color:#fff3dc;font: bold clamp(13px,1.5vw,19px) system-ui;min-height:100vh;display:grid;place-items:center}main{width:min(96vw,137vh,1240px);padding:10px 0}header,footer,section{display:flex;align-items:center;gap:12px;flex-wrap:wrap;justify-content:space-between}h1{font: bold clamp(20px,3vw,40px) Georgia;margin:0;color:#ffda80;text-shadow:0 3px #833d64}span{color:#8df5d9}button{background:#45346f;color:inherit;font:inherit;border:2px solid #8767bd;border-radius:10px;padding:7px 13px;cursor:pointer}button:hover{background:#694799}canvas{width:100%;display:block;image-rendering:pixelated;cursor:pointer;border-radius:6px;box-shadow:0 0 0 3px #9270bb,0 0 0 6px #30214c;margin:15px 0;touch-action:manipulation}section{margin-top:10px;color:#d9c9ee;font-size:.85em}footer{min-height:42px}#msg{color:#ffdc89}dialog{background:#241c40;color:inherit;border:3px solid #d5abfc;border-radius:16px;max-width:min(90vw,530px);line-height:1.55}dialog::backdrop{background:#09051aca}h2{color:#ffd47d;margin:0}p{font-weight:500}@media(max-width:700px){main{width:96vw}header,section,footer{gap:6px}button{padding:5px} }
+
+#pad,#zoom{display:none}
+button{touch-action:manipulation}
+@media(any-pointer:coarse),(max-width:950px){
+body{min-height:100dvh;user-select:none;-webkit-user-select:none;overscroll-behavior:none}
+main{width:min(96vw,920px);height:min(98dvh,1150px);display:grid;grid-template-areas:"head head" "view view" "bag bag" "msg msg" "pad act";grid-template-columns:1fr 1fr;grid-template-rows:auto minmax(0,1fr) auto auto auto;gap:7px;padding:4px}
+header{grid-area:head;gap:4px;flex-wrap:nowrap}h1{font-size:clamp(15px,4vw,25px)}
+#help,#zoom{display:block;min-height:44px;font-size:13px;padding:5px 9px}
+#view{grid-area:view;overflow:hidden;position:relative;background:#18132e;border-radius:8px;box-shadow:0 0 0 2px #8562af;touch-action:manipulation}
+canvas{position:absolute;margin:0;box-shadow:none;max-width:none;touch-action:manipulation}
+footer{display:contents}section{grid-area:bag;margin:0;justify-content:center;text-align:center;font-size:clamp(12px,2.9vw,16px)}section div{display:none}
+#msg{grid-area:msg;text-align:center;align-self:center;min-height:2.6em;display:grid;place-items:center}
+#act{grid-area:act;background:#ffcf70;color:#301940;border-color:#fff1b1;min-height:66px;align-self:center;font-size:17px;max-width:220px;width:94%;justify-self:center}
+#pad{grid-area:pad;display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);gap:2px;width:min(46vw,23dvh,214px);aspect-ratio:1;justify-self:center}
+#pad button{touch-action:none;padding:0;font-size:23px;-webkit-touch-callout:none}
+#pad button:active,#pad .down{background:#ae72d7}
+#pad button:first-child{grid-column:2}#pad button:nth-child(2){grid-area:2/1}#pad button:nth-child(3){grid-area:2/3}#pad button:last-child{grid-area:3/2}
+dialog button{min-height:44px}
+}
+@media(orientation:landscape) and (any-pointer:coarse),(orientation:landscape) and (max-width:950px){
+main{width:min(97vw,1400px);grid-template-areas:"head head" "view pad" "view act" "bag msg";grid-template-columns:minmax(0,1fr) min(26vw,235px);grid-template-rows:auto minmax(0,1fr) auto auto;gap:5px}
+#pad{width:min(25vw,calc(97dvh - 170px),210px);align-self:center}
+#act{min-height:46px;font-size:15px}#msg{font-size:12px}section{font-size:13px}h1{font-size:19px}
+}
 </style>
-<main><header><h1>☾ Lumi und der Schlangenzauber</h1><button id="help">? Anleitung</button></header>
-<canvas width="992" height="544" aria-label="Labyrinth mit Eingang unten links und Zauberküche oben rechts"></canvas>
+<main><header><h1>☾ Lumi und der Schlangenzauber</h1><button id="help">? Anleitung</button><button id="zoom">Zoom +</button></header>
+<div id="view"><canvas width="992" height="544" aria-label="Labyrinth mit Eingang unten links und Zauberküche oben rechts"></canvas></div><div id="pad" aria-label="Steuerkreuz"><button data-dir="-31" aria-label="Hoch">▲</button><button data-dir="-1" aria-label="Links">◀</button><button data-dir="1" aria-label="Rechts">▶</button><button data-dir="31" aria-label="Runter">▼</button></div>
 <footer><div id="msg" role="status"></div><button id="act">Kescher / Brauen</button></footer>
 <section><span id="bag"></span><div>Klicken oder Pfeiltasten · Leertaste für Aktionen</div></section></main>
 <dialog><h2 id="title">Lumis Zauberbuch</h2><p id="info"></p><button id="back">Weiterspielen</button> <button id="reset">Neu starten</button></dialog>
@@ -18,7 +42,20 @@ for(let y=1;y<=9;y++)for(let x=23;x<=29;x++)floor.add(y*W+x)
 floor.add(door)
 const key=3*W+3,net=13*W+27,nest=9*W+15,herbs=['Mondtau','Sternenstaub','Rosenblüte','Minzblatt','Sonnenfunke']
 let cargo,potion,result,resultEnd,follow=[];let p,snake,items,paint,flies,k,n,shield,count,freeze,grace,win,path,active,tick,next,enemy,flash,notice,until,held,trail
+let patrol=0,zoomed=false,manualView=false
+const stops=[key,net,17+W,9+11*W],mobile=matchMedia('(any-pointer:coarse),(max-width:950px)'),view=$('#view')
+function camera(){
+if(!mobile.matches){if(c.style.width)c.removeAttribute('style');return}
+let w=view.clientWidth,h=view.clientHeight,fit=Math.min(w/W,h/H)
+let z=zoomed?Math.max(fit,Math.min(54,w/9,h/6)):fit
+function offset(size,total,center){return Math.round(total<=size?(size-total)/2:Math.min(0,Math.max(size-total,size/2-center)))+'px'}
+c.style.width=z*W+'px';c.style.height=z*H+'px'
+c.style.left=offset(w,W*z,(X(p)+.5)*z);c.style.top=offset(h,H*z,(Y(p)+.5)*z)
+$('#zoom').textContent=zoomed?'Übersicht':'Zoom +'
+}
+$('#zoom').onclick=()=>{manualView=true;zoomed=!zoomed;camera()}
 function init(){
+patrol=0;zoomed=manualView=false
 p=start;snake=nest;trail=[snake];items=new Map([[key,'key'],[net,'net'],...[7*W+5,3*W+17,15*W+19].map(i=>[i,'sword']),...[11*W+9,1*W+11,9*W+19].map(i=>[i,'gem'])])
 paint=new Set([p]);cargo=null;potion=false;resultEnd=0;follow=[]
 let values=[1,2,3,4,5,...Array(10).fill(0)]
@@ -47,7 +84,7 @@ if(shield){shield--;freeze=tick+4500;say('Dein Schwert schützt dich!')}else{p=s
 snake=nest;trail=[snake];grace=tick+2500}
 function move(j){if(!floor.has(j)||dist(j,p)!==1)return
 if(j===door&&!k){say('Die Tür braucht den goldenen Schlüssel.');return}
-if(win&&!room(p)&&p!==door)follow.push(p);p=j;paint.add(p);let a=items.get(p);items.delete(p)
+if(win&&!room(p)&&p!==door)follow.push(p);p=j;if(!manualView&&mobile.matches)zoomed=true;paint.add(p);let a=items.get(p);items.delete(p)
 if(a==='key'){k=true;say('Die Tür zur Zauberküche ist offen!')}
 if(a==='net'){n=true;say('Jetzt kannst du Falter fangen!')}
 if(a==='gem'){freeze=tick+9000;say('Eiszauber! Die Schlange schläft 9 Sekunden.')}
@@ -75,13 +112,25 @@ if(!f||nearFly(f)>1.32){say('Daneben! Versuch es näher am Falter.');return}
 cargo=f;flies.splice(flies.indexOf(f),1);say('Gefangen! Bring ihn zum Kessel.')
 }
 function show(end=false){held=0;path=[];$('#title').textContent=end?'♥ Der Zauber ist gelöst!':'Lumis Zauberbuch'
-$('#info').textContent=end?'Die Schlange hat den Trank getrunken! Sie folgt dir jetzt durch die Gänge und wartet vor der Küche auf dich.': 'Laufe mit den Pfeiltasten oder klicke auf einen Gang. Sammle Schlüssel und Kescher. Die Schlange schickt dich zum Eingang zurück. Schwerter schützen einmal, Edelsteine lassen sie schlafen. In der Küche fliegen 15 Falter. Fang einen mit der Leertaste oder klicke ihn an. Er kann dir unterwegs entwischen! Bring jeden Fang einzeln zum Kessel und klicke darauf oder drücke daneben die Leertaste. Nur fünf Falter haben eine passende Zutat. Fülle den fertigen Trank mit einer weiteren Aktion ab. Jetzt kannst du gefahrlos zum Schlangenkopf gehen. Klicke ihn an oder drücke direkt daneben die Leertaste.'
+$('#info').textContent=end?'Die Schlange hat den Trank getrunken! Sie folgt dir jetzt durch die Gänge und wartet vor der Küche auf dich.': 'Tippe auf einen Gang oder halte eine Richtung am Steuerkreuz gedrückt. Mit „Übersicht“ siehst du die ganze Karte. Nutze die goldene Taste für Aktionen. Am Computer gehen auch Pfeiltasten und Leertaste. Sammle Schlüssel und Kescher. Die Schlange patrouilliert und verfolgt dich auch im Stand. Bei Berührung schickt sie dich zum Eingang zurück. Schwerter schützen einmal, Edelsteine lassen sie schlafen. In der Küche fliegen 15 Falter. Fang einen mit der Leertaste oder klicke ihn an. Er kann dir unterwegs entwischen! Bring jeden Fang einzeln zum Kessel und klicke darauf oder drücke daneben die Leertaste. Nur fünf Falter haben eine passende Zutat. Fülle den fertigen Trank mit einer weiteren Aktion ab. Jetzt kannst du gefahrlos zum Schlangenkopf gehen. Klicke ihn an oder drücke direkt daneben die Leertaste.'
 dlg.showModal()}
 $('#help').onclick=()=>show();$('#back').onclick=()=>dlg.close();$('#reset').onclick=()=>{init();dlg.close()};$('#act').onclick=()=>action()
 const dirs={ArrowLeft:-1,ArrowRight:1,ArrowUp:-W,ArrowDown:W,a:-1,d:1,w:-W,s:W}
 onkeydown=e=>{if(dlg.open)return;if(e.code==='Space'){e.preventDefault();if(!e.repeat)action()}if(dirs[e.key]){e.preventDefault();if(!e.repeat){held=dirs[e.key];active=true;path=[];move(p+held);next=tick+170}}}
-onkeyup=e=>{if(dirs[e.key]===held)held=0};onblur=()=>held=0
+onkeyup=e=>{if(dirs[e.key]===held)held=0};onblur=()=>{held=0;path=[]}
+for(let btn of document.querySelectorAll('#pad button')){
+btn.onpointerdown=e=>{
+if(dlg.open||e.button!==0)return
+e.preventDefault();btn.setPointerCapture(e.pointerId);btn.classList.add('down')
+held=Number(btn.dataset.dir);path=[];active=true;move(p+held);next=tick+215}
+btn.onlostpointercapture=btn.onpointercancel=btn.onpointerup=()=>{btn.classList.remove('down');if(held===Number(btn.dataset.dir))held=0}
+btn.oncontextmenu=e=>e.preventDefault()
+}
+document.addEventListener('visibilitychange',()=>{held=0;path=[]})
 c.onclick=e=>{let b=c.getBoundingClientRect(),j=Math.floor((e.clientX-b.left)*W/b.width)+W*Math.floor((e.clientY-b.top)*H/b.height)
+if(!floor.has(j)&&mobile.matches){
+let x=(e.clientX-b.left)*W/b.width-.5,y=(e.clientY-b.top)*H/b.height-.5
+j=D.map(d=>j+d).filter(i=>floor.has(i)&&dist(i,j)===1).sort((a,b)=>Math.hypot(X(a)-x,Y(a)-y)-Math.hypot(X(b)-x,Y(b)-y))[0]}
 if(!floor.has(j))return
 if(!k&&(room(j)||j===door)){say('Finde zuerst den goldenen Schlüssel.');return}
 held=0;active=true
@@ -124,6 +173,7 @@ if(!floor.has(i-W))rect(0,0,32,5,'#22193344')
 if(inside&&r<33)star(16,16,'#a16a96')
 }
 function draw(){
+camera()
 for(let i=0;i<W*H;i++)at(i,()=>tile(i))
 for(let j of path)at(j,()=>rect(14,14,5,5,white))
 for(let [i,a] of items)at(i,()=>{if(a==='key'||a==='net'||dist(i,p)<2.6){rect(1,1,30,30,'#322447');item(a)}else if(Math.sin(tick/430+i)>.75)star(16,16,white)})
@@ -147,13 +197,14 @@ function frame(t){let dt=Math.min(60,t-last);last=t
 if(!dlg.open&&!document.hidden){
 tick+=dt;flutter()
 if((held||path.length)&&tick>=next){next=tick+135;move(held?p+held:path.shift());if(!path.length&&path.auto){path.auto=false;action(path.target)}}
-if(win&&(enemy-=dt)<=0){enemy=115
+hit();if(win&&(enemy-=dt)<=0){enemy=115
 while(follow[0]===snake)follow.shift()
 let j=follow.shift()
 if(j!==undefined){snake=j;trail.unshift(j);trail.length=Math.min(5,trail.length)}}
-if(active&&!win&&tick>=freeze&&(enemy-=dt)<=0){enemy=475
-let target=room(p)||p===door||p===start||tick<grace?nest:p
-let j=potion&&dist(p,snake)<=1.1?null:route(snake,target,true)[0];if(j){snake=j;trail.unshift(j);trail.length=Math.min(5,trail.length);hit()}}
+if(!win&&tick>=freeze&&(enemy-=dt)<=0){enemy=475
+if(snake===stops[patrol])patrol=(patrol+1)%stops.length
+let target=room(p)||p===door||p===start||tick<grace?stops[patrol]:p
+let j=potion&&target===p&&dist(p,snake)<=1.1?null:route(snake,target,true)[0];if(j){snake=j;trail.unshift(j);trail.length=Math.min(5,trail.length);hit()}}
 draw()}
 requestAnimationFrame(frame)}
 requestAnimationFrame(frame)

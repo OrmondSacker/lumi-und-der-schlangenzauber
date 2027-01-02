@@ -31,19 +31,25 @@ button:disabled{opacity:.55;cursor:default}#closet button,#select button,dialog 
 <div id="view"><canvas width="992" height="544" aria-label="Labyrinth mit Eingang unten links und Zauberküche oben rechts"></canvas></div><div id="pad" aria-label="Steuerkreuz"><button data-dir="-31" aria-label="Hoch">▲</button><button data-dir="-1" aria-label="Links">◀</button><button data-dir="1" aria-label="Rechts">▶</button><button data-dir="31" aria-label="Runter">▼</button></div>
 <footer><div id="msg" role="status"></div><button id="act">Kescher / Brauen</button></footer>
 <section><span id="bag"></span><div>Klicken oder Pfeiltasten · Leertaste für Aktionen</div></section></main>
-<dialog><h2 id="title">Lumis Zauberbuch</h2><p id="info"></p><button id="advance" hidden>Weiter</button> <button id="back">Weiterspielen</button> <button id="reset">Neu starten</button><p id="select">Level wählen <button>1</button> <button>2</button> <button>3</button></p><p id="closet">Verkleidung<br><button>Lumi</button><button>Waldfee</button><button>Feuerhexe</button><button>Eisprinzessin</button></p></dialog>
+<dialog><h2 id="title">Lumis Zauberbuch</h2><p id="info"></p><button id="advance" hidden>Weiter</button> <button id="back">Weiterspielen</button> <button id="reset">Neu starten</button><p id="select">Level wählen <button>1</button> <button>2</button> <button>3</button><button>4</button><button>5</button><button>6</button><button>7</button><button>8</button><button>9</button></p><p id="closet">Verkleidung<br><button>Lumi</button><button>Waldfee</button><button>Feuerhexe</button><button>Eisprinzessin</button><button></button><button></button><button></button><button></button><button></button><button></button></p><button id="change">Figur ändern</button></dialog><dialog id="choice"><h2>Wer spielt ab Level 2?</h2><p>Welche Figur möchtest du spielen? Deine Wahl gilt für alle weiteren Verkleidungen.</p><button id="female">Weiblich</button> <button id="male">Männlich</button></dialog>
 <script>
-const $=s=>document.querySelector(s),c=$('canvas'),g=c.getContext('2d'),dlg=$('dialog'),W=31,H=17,D=[1,-1,W,-W],start=15*W,door=5*W+22,pot=5*W+26,X=i=>i%W,Y=i=>Math.floor(i/W),room=i=>X(i)>22&&Y(i)<10,dist=(a,b)=>Math.hypot(X(a)-X(b),Y(a)-Y(b))
+const $=s=>document.querySelector(s),c=$('canvas'),g=c.getContext('2d'),dlg=$('dialog'),W=31,H=17,D=[1,-1,W,-W],start=15*W,door=5*W+22,pot=5*W+26,X=i=>i%W,Y=i=>Math.floor(i/W),room=i=>(X(i)>22||level===6&&X(i)>0&&X(i)<8)&&Y(i)>0&&Y(i)<10,dist=(a,b)=>Math.hypot(X(a)-X(b),Y(a)-Y(b))
 let seed=47;function rand(){seed=seed*16807%2147483647;return seed/2147483647}
-let floor=new Set([start]),maze=i=>X(i)>0&&X(i)<30&&Y(i)>0&&Y(i)<16&&(X(i)<22||Y(i)>10)
-function dig(i){floor.add(i);let ds=D.slice();while(ds.length){let d=ds.splice(Math.floor(rand()*ds.length),1)[0],j=i+2*d;if(maze(j)&&!floor.has(j)&&dist(i,j)==2){floor.add(i+d);dig(j)}}}
+let floor=new Set([start]),maze=i=>X(i)>0&&X(i)<30&&Y(i)>0&&Y(i)<16&&(X(i)<22||Y(i)>10)&&(level!==6||X(i)!==14&&(X(i)>8||Y(i)>10))
+function dig(i){floor.add(i);let ds=D.slice();while(ds.length){let d=ds.splice(Math.floor(rand()*ds.length),1)[0],j=i+2*d;if(maze(j)&&maze(i+d)&&!floor.has(j)&&dist(i,j)==2){floor.add(i+d);dig(j)}}}
+const leftDoor=5*W+8,pass=11*W+14,isDoor=i=>i===door||level===6&&i===leftDoor
+let stage=0,bird=null,birdAt=30000,fast=0,cloak=0,radar=0,battle=null
+const cauldron=()=>level===6&&!stage?5*W+4:pot
+const intro=['','Finde Schlüssel und Kescher!','20 Falter · Magie wirkt auf beide Schlangen!','25 Falter · Magie wirkt auf die nächste Schlange!','Drei Schlangen · Magie trifft alle drei!','Achtung! Alle 30 Sekunden kreist ein Geier.','Erst links den Mondtrank brauen!','Finde Flügel, Tarnumhang und Zauberlupe!','Sammle Schwerter und den Schlüssel zum Duell!','Nur Schlüssel und Kescher · kein Schutz!']
 let level=1,snakes=[],shared=0
 function build(){
-seed=[47,87,152][level-1];floor=new Set([start])
-dig(start+1)
-for(let i=0;i<W*H;i++)if(maze(i)&&!floor.has(i)&&X(i)%2!=Y(i)%2&&rand()<[.23,.125,.045][level-1])floor.add(i)
+seed=[47,87,152,73,203,146,322,416,501][level-1];floor=new Set([start])
+dig(start+1);if(level===6)dig(15*W+15)
+for(let i=0;i<W*H;i++)if(maze(i)&&!floor.has(i)&&X(i)%2!=Y(i)%2&&rand()<[.23,.125,.045,.18,.16,.18,.12,.16,.21][level-1])floor.add(i)
 for(let y=1;y<=9;y++)for(let x=23;x<=29;x++)floor.add(y*W+x)
-floor.add(door)}
+floor.add(door)
+if(level===6){floor.add(pass);floor.add(leftDoor)
+for(let y=1;y<=9;y++)for(let x=1;x<=7;x++)floor.add(y*W+x)}}
 const key=3*W+3,net=13*W+27,nest=9*W+15,herbs=['Mondtau','Sternenstaub','Rosenblüte','Minzblatt','Sonnenfunke']
 let cargo,potion,result,resultEnd,p,items,paint,flies,k,n,count,grace,win,path,active,tick,next,flash,notice,until,held
 let zoomed=false,manualView=false
@@ -58,11 +64,28 @@ c.style.left=offset(w,W*z,(X(p)+.5)*z);c.style.top=offset(h,H*z,(Y(p)+.5)*z)
 $('#zoom').textContent=zoomed?'Übersicht':'Zoom +'
 }
 $('#zoom').onclick=()=>{manualView=true;zoomed=!zoomed;camera()}
-const gate=5*W+30,names=['Lumi','Waldfee','Feuerhexe','Eisprinzessin']
+const gate=5*W+30
+const femaleNames=['Lumi','Waldfee','Feuerhexe','Eisprinzessin','Drachenreiterin','Windhüterin','Mondmagierin','Sternenfee','Ritterin','Zauberkönigin']
+const maleNames=['Lumi','Waldelf','Feuerzauberer','Eisprinz','Drachenreiter','Windhüter','Mondmagier','Sternenelf','Ritter','Zauberkönig']
+let names=femaleNames
+const choice=$('#choice')
+let pending=0
+function enter(l){
+if(l>=2&&!progress.form){pending=l;choice.showModal();return}
+init(l)}
+function choose(form){
+progress.form=form;names=form==='m'?maleNames:femaleNames;save();choice.close()
+if(pending){let l=pending;pending=0;init(l)}
+menu()}
+$('#female').onclick=()=>choose('f');$('#male').onclick=()=>choose('m')
+$('#change').onclick=()=>{pending=0;choice.showModal()}
+choice.oncancel=e=>{if(pending)e.preventDefault()}
 let progress={open:1,skins:0,wear:0},remaining=new Set(),total=0
-try{let data=JSON.parse(localStorage.getItem('lumi-progress-v1'));if(data&&[1,2,3].includes(data.open)&&names[data.wear])progress=data}catch{}
+try{let data=JSON.parse(localStorage.getItem('lumi-progress-v1'));if(data&&Number.isInteger(data.open)&&data.open>=1&&data.open<=9&&names[data.wear])progress=data}catch{}
 function save(){try{localStorage.setItem('lumi-progress-v1',JSON.stringify(progress))}catch{}}
 function menu(){
+$('#change').hidden=level<2
+
 document.querySelectorAll('#select button').forEach((b,i)=>{b.disabled=i+1>progress.open;b.textContent=(b.disabled?'🔒 ':'')+(i+1)})
 document.querySelectorAll('#closet button').forEach((b,i)=>{b.disabled=i>0&&!(progress.skins&(1<<i));b.classList.toggle('chosen',i===progress.wear);b.textContent=(b.disabled?'🔒 '+i+' · ':'')+names[i]})
 }
@@ -71,41 +94,49 @@ if(remaining.size||progress.skins&(1<<level))return false
 progress.skins|=1<<level;progress.wear=level;save();return true
 }
 function portal(){
-if(!win||level>=3||p!==gate)return
+if(!win||level>=9||p!==gate)return
 show(false);$('#title').textContent='Durchgang zu Level '+(level+1)
 $('#info').textContent=remaining.size?'Noch '+remaining.size+' graue Felder. Du kannst vorher weiterfärben. Beim Wechsel beginnt die Farbspur im nächsten Level neu.':'Alle Gänge sind bunt! Bereit fürs nächste Labyrinth?'
 $('#advance').hidden=false;$('#back').textContent='Hierbleiben'
 }
-function init(l=level){level=l;build();shared=0;remaining=new Set([...floor].filter(i=>maze(i)));total=remaining.size;
+function init(l=level){level=l;stage=fast=cloak=radar=0;bird=null;birdAt=30000;battle=null;names=level>=2&&progress.form==="m"?maleNames:femaleNames;build();shared=0;remaining=new Set([...floor].filter(i=>maze(i)));total=remaining.size;
 zoomed=manualView=false
-p=start;snakes=[nest,3*W+19].slice(0,level===1?1:2).map((pos,i)=>({pos,home:pos,trail:[pos],cold:0,shield:0,friend:false,delay:650+i*230,patrol:i*2,name:i?'Orange':'Grün',color:i?'#ff9348':'#57d564'}));items=new Map([[key,'key'],[net,'net'],...[7*W+5,3*W+17,15*W+19].map(i=>[i,'sword']),...[11*W+9,1*W+11,9*W+19].map(i=>[i,'gem'])])
+p=start;snakes=(level===6?[9*W+11,3*W+19]:[nest,3*W+19,5*W+7]).slice(0,[1,8].includes(level)?1:level===4?3:2).map((pos,i)=>({pos,home:pos,trail:[pos],cold:0,shield:0,friend:false,delay:650+i*230,patrol:i%4,name:['Grün','Orange','Pink'][i],color:['#57d564','#ff9348','#f56fc2'][i]}));items=new Map([[key,'key'],[net,'net'],...[7*W+5,3*W+17,15*W+19].map(i=>[i,'sword']),...[11*W+9,1*W+11,9*W+19].map(i=>[i,'gem'])])
+if(level===6){items.delete(key);items.delete(net);items.delete(7*W+5);items.set(3*W+11,'key');items.set(13*W+3,'net');items.set(11*W+5,'sword')}
+if(level===7){for(let [x,y,a] of [[3,13,'wing'],[13,3,'wing'],[7,9,'cloak'],[21,13,'cloak'],[17,7,'lens'],[27,11,'lens']])items.set(x+W*y,a)}
+if(level===8){items=new Map([[key,'key']]);for(let i of [3+13*W,7+7*W,11+W,9+11*W,15+5*W,17+13*W,21+9*W,25+15*W,29+11*W,19+3*W])items.set(i,'sword')}
+if(level===9)items=new Map([[key,'key'],[net,'net']])
 paint=new Set([p]);cargo=null;potion=false;resultEnd=0
-let values=[1,2,3,4,5,...Array(5+level*5).fill(0)]
-flies=Array.from({length:10+level*5},(_,i)=>({v:values.splice(Math.floor(Math.random()*values.length),1)[0],i,phase:Math.random()*6.28}))
+flies=[]
+for(let side=0;side<(level===6?2:1);side++){
+if(level===8)break
+let values=[1,2,3,4,5,...Array(fliesTotal()-5).fill(0)]
+for(let i=0;i<fliesTotal();i++)flies.push({side,v:values.splice(Math.floor(Math.random()*values.length),1)[0],i,phase:Math.random()*6.28})
+}
 flutter()
-k=n=win=active=false;count=grace=tick=next=flash=until=held=0;path=[];if(level>1){say(level===2?'20 Falter · Magie wirkt auf beide Schlangen!':'25 Falter · Magie wirkt nur auf die nähere Schlange!');until=4200}
+k=n=win=active=false;count=grace=tick=next=flash=until=held=0;path=[];if(level>1){say(intro[level]);until=4200}
 }
 init()
 function flutter(){
 for(let f of flies){
 let t=tick*.001*(.55+f.i%4*.09)+f.phase
-f.x=26+2.85*Math.sin(t+f.i)
+let center=level===6&&!f.side?4:26;f.x=center+2.85*Math.sin(t+f.i)
 f.y=5+3.8*Math.sin(t*1.29+f.i*2)
-if(Math.hypot(f.x-26,f.y-5)<1.07){
-let a=Math.atan2(f.y-5,f.x-26);f.x=26+1.07*Math.cos(a);f.y=5+1.07*Math.sin(a)}
+if(Math.hypot(f.x-center,f.y-5)<1.07){
+let a=Math.atan2(f.y-5,f.x-center);f.x=center+1.07*Math.cos(a);f.y=5+1.07*Math.sin(a)}
 }}
-function nearFly(f,x=X(p),y=Y(p)){return Math.hypot(f.x-x,f.y-y)}
+function nearFly(f,x=X(p),y=Y(p)){if(level===6&&f.side!==stage)return Infinity;return Math.hypot(f.x-x,f.y-y)}
 function say(t){notice=t;until=tick+2200}
 function route(a,b,bad=false){
 let q=[a],prev=new Map([[a,null]])
 for(let i of q){if(i===b){let r=[];while(i!==a){r.push(i);i=prev.get(i)}return r.reverse()}
-for(let d of D){let j=i+d;if(floor.has(j)&&dist(i,j)==1&&!prev.has(j)&&(j!==door||k&&!bad)&&(!bad||j!==start)){prev.set(j,i);q.push(j)}}}return []
+for(let d of D){let j=i+d;if(floor.has(j)&&dist(i,j)==1&&!prev.has(j)&&(!isDoor(j)||k&&!bad)&&(!bad||j!==start)&&(level!==6||j!==pass||!bad&&stage===1)){prev.set(j,i);q.push(j)}}}return []
 }
 function nearest(){
 return snakes.filter(s=>!s.friend).sort((a,b)=>dist(p,a.pos)-dist(p,b.pos))[0]}
 function hit(){
-if(potion||tick<grace)return
-let s=snakes.find(a=>a.pos===p&&tick>=a.cold)
+if(potion||win||battle||tick<cloak||tick<grace)return
+let s=snakes.find(a=>!a.friend&&a.pos===p&&tick>=a.cold)
 if(!s)return
 if(level===3?s.shield:shared){
 if(level===3)s.shield--;else shared--
@@ -115,43 +146,52 @@ p=start;path=[];held=0;say('Erwischt! Deine Schätze bleiben bei dir.')
 for(let a of snakes){a.pos=a.home;a.trail=[a.pos]}
 grace=tick+2500}
 function move(j){if(!floor.has(j)||dist(j,p)!==1)return
-if(j===door&&!k){say('Die Tür braucht den goldenen Schlüssel.');return}
+if(battle)return
+if(level===6&&j===pass&&!stage){say('Zähme erst die grüne Schlange!');return}
+if(isDoor(j)&&!k){say('Die Tür braucht den goldenen Schlüssel.');return}
 p=j;if(!manualView&&mobile.matches)zoomed=true;paint.add(p)
 if(remaining.delete(p)&&remaining.size===0&&reward()){
 show(false);$('#title').textContent='★ '+names[level]+' freigeschaltet!'
 $('#info').textContent='Alle Gänge sind bunt! Lumi trägt jetzt die neue Verkleidung. Du kannst sie jederzeit unter „Level & Hilfe“ wechseln.'}
 if(p===gate){portal();return}
 let a=items.get(p);items.delete(p)
+if(level===8&&room(p)&&!win){beginFight();return}
+if(a==='wing'){fast=tick+15000;say('Flügelschuhe · 15 Sekunden doppelt so schnell!')}
+if(a==='cloak'){cloak=tick+12000;say('Tarnumhang · 12 Sekunden unsichtbar!')}
+if(a==='lens'){radar=1;say('Die Lupe zeigt Zutaten mit einem Stern!')}
 if(a==='key'){k=true;say('Die Tür zur Zauberküche ist offen!')}
 if(a==='net'){n=true;say('Jetzt kannst du Falter fangen!')}
 if(!potion&&a==='gem'){
 let group=level===3?[nearest()]:snakes
 for(let b of group)b.cold=tick+9000
-say('❄ '+(level===3?group[0].name:level===2?'Beide Schlangen':'Schlange')+' · 9 Sekunden Eiszauber')}
+say('❄ '+(level===3?group[0].name:'Alle Schlangen')+' · 9 Sekunden Eiszauber')}
 if(!potion&&a==='sword'){
 if(level===3){let b=nearest();b.shield++;say('Schwert gegen '+b.name+'!')}
 else{shared++;say(level===2?'Schwert schützt gegen beide!':'Ein Schwert schützt dich einmal.')}}
 hit()}
 function action(target){
-if(dlg.open)return
-if(win){if(level<3){held=0;if(p===gate)portal();else path=route(p,gate)}else show();return}
+if(dlg.open||choice.open)return
+if(win){if(level<9){held=0;if(p===gate)portal();else path=route(p,gate)}else show();return}
+if(level===8){if(battle)block();else if(k){held=0;path=route(p,pot)}else say(intro[8]);return}
 if(potion){
-let b=nearest()
-if(room(p)||p===door||dist(p,b.pos)>1.1){say('Geh direkt zum Kopf der nächsten Schlange.');return}
+let b=level===6?snakes[stage]:nearest()
+if(room(p)||isDoor(p)||dist(p,b.pos)>1.1){say('Geh direkt zum Kopf der nächsten Schlange.');return}
 b.friend=true;path=[];held=0;b.delay=100;b.trail=[b.pos]
+if(level===6&&!stage){stage=1;grace=tick+2500;count=0;potion=false;resultEnd=0;say('Tor offen! Jetzt rechts den Sonnentrank brauen.');return}
 win=snakes.every(a=>a.friend)
-if(win){if(level<3)floor.add(gate);show(true)}else say(b.name+' ist jetzt dein Freund! Noch eine Schlange.')
+if(win){if(level<9)floor.add(gate);show(true)}else say(b.name+ ' ist zahm! Übrig: '+snakes.filter(a=>!a.friend).length)
 return}
 if(!room(p)){say('Geh in die Zauberküche.');return}
-if(!n){say('Hol zuerst den Kescher unten rechts!');return}
+if(level===6&&(X(p)<8)!==(!stage)){say('Benutze jetzt die rechte Küche!');return}
+if(!n){say(level===6?'Hol den Kescher unten links!':'Hol zuerst den Kescher unten rechts!');return}
 if(cargo){
-if(dist(p,pot)>1.1){say('Bring deinen Falter zum Kessel.');return}
+if(dist(p,cauldron())>1.1){say('Bring deinen Falter zum Kessel.');return}
 let v=cargo.v;cargo=null;result=!!v;resultEnd=tick+1700
-if(v){count++;say('✓ '+herbs[v-1]+' passt!  '+count+' / 5'+(count===5?' – Trank fertig!':''))}
+if(v){count++;say('✓ '+(level===6&&!stage?['Nachtmoos','Mondlicht','Silbertau','Lavendel','Nebelperle']:herbs)[v-1]+' passt!  '+count+' / 5'+(count===5?' – Trank fertig!':''))}
 else say('✗ Keine passende Zutat. Versuch es noch einmal!')
 return}
 if(count===5){
-if(dist(p,pot)>1.1){say('Hol den Trank am Kessel ab.');return}
+if(dist(p,cauldron())>1.1){say('Hol den Trank am Kessel ab.');return}
 potion=true;for(let b of snakes){b.cold=0;b.shield=0}say('Trank fertig! Gib jeder Schlange eine Portion.');return}
 flash=tick+290
 let f=target||flies.slice().sort((a,b)=>nearFly(a)-nearFly(b))[0]
@@ -162,16 +202,21 @@ function show(end=false){held=0;path=[];menu();$('#back').textContent=end?'Weite
 $('#title').textContent=end?(level===3?'♥ Level 3 geschafft!':'♥ Level '+level+' geschafft!'):'Lumis Zauberbuch · Level '+level
 $('#advance').hidden=true
 $('#advance').textContent='Weiter zu Level '+(level+1)
-$('#info').textContent=end?((level<3?'Der goldene Durchgang rechts in der Zauberküche führt zu Level '+(level+1)+'. Mit „Zum Tor“ läuft Lumi dorthin. ':'Du hast die letzte Schlange verzaubert! ')+(remaining.size?'Färbe noch '+remaining.size+' graue Felder für die Verkleidung „'+names[level]+'“. Deine Freunde begleiten dich.':'Alle Gänge sind bunt!')):'Tippe auf einen Gang oder halte eine Pfeiltaste gedrückt. Suche Schlüssel und Kescher. Die goldene Taste oder Leertaste führt Aktionen aus. Fange die '+fliesTotal()+' Falter einzeln und prüfe sie am Kessel. Fünf tragen Zutaten. Fülle den Trank ab und gib jeder Schlange am Kopf eine Portion. '+(level===3?'Beim Einsammeln zählt die Entfernung zur Schlange. Dein Schwert schützt einmal gegen die nähere Farbe. Ein Edelstein friert nur die nähere Schlange ein.':'Ein Schwert schützt einmal und lässt alle Schlangen beim Angriff erstarren. Edelsteine frieren alle sofort ein.')
-if(!end)$('#info').textContent+=' Färbe alle Gänge für die Verkleidung „'+names[level]+'“. Nach dem Sieg öffnet sich in Level 1 und 2 rechts in der Küche ein goldenes Tor.'
+$('#info').textContent=end?((level<9?'Der goldene Durchgang rechts in der Zauberküche führt zu Level '+(level+1)+'. Mit „Zum Tor“ läuft Lumi dorthin. ':'Du hast die letzte Schlange verzaubert! ')+(remaining.size?'Färbe noch '+remaining.size+' graue Felder für die Verkleidung „'+names[level]+'“. Deine Freunde begleiten dich.':'Alle Gänge sind bunt!')):'Tippe auf einen Gang oder halte eine Pfeiltaste gedrückt. Suche Schlüssel und Kescher. Die goldene Taste oder Leertaste führt Aktionen aus. Fange die '+fliesTotal()+' Falter einzeln und prüfe sie am Kessel. Fünf tragen Zutaten. Fülle den Trank ab und gib jeder Schlange am Kopf eine Portion. '+(level===3?'Beim Einsammeln zählt die Entfernung zur Schlange. Dein Schwert schützt einmal gegen die nähere Farbe. Ein Edelstein friert nur die nähere Schlange ein.':'Ein Schwert schützt einmal und lässt alle Schlangen beim Angriff erstarren. Edelsteine frieren alle sofort ein.')
+if(!end&&level===6)$('#info').textContent='Links liegen der gemeinsame Schlüssel und der Kescher. Fange in jeder Küche fünf passende Falter. Braue links den Mondtrank für Grün. Überquere dann die Mauer und braue rechts den Sonnentrank für Orange. Schlangen können den Durchgang nie benutzen.'
+if(!end&&level===7)$('#info').textContent+=' Flügelschuhe verdoppeln das Tempo für 15 Sekunden. Ein Tarnumhang schützt 12 Sekunden. Eine Lupe markiert richtige Falter dauerhaft mit Sternen.'
+if(!end&&level===5)$('#info').textContent+=' Alle 30 Sekunden überfliegt ein Geier eine zufällige Zeile. Weiche seinem Schatten aus, auch in der Küche.'
+if(!end&&level===8)$('#info').textContent='Suche den Schlüssel und möglichst viele Schwerter. Im Duell drückst du dreimal im grünen Bereich auf Abwehren oder die Leertaste. Bei einem Fehler rettet dich ein Schwert. Ohne Schwert geht es zum Start zurück.'
+if(!end&&level===9)$('#info').textContent='Nur Schlüssel und Kescher sind versteckt. Entkomme beiden Schlangen, finde fünf Zutaten in 25 Faltern und verteile den Trank.'
+if(!end)$('#info').textContent+=' Färbe alle Gänge für die Verkleidung „'+names[level]+'“. Nach dem Sieg öffnet sich in Level 1 bis 8 rechts in der Küche ein goldenes Tor.'
 dlg.showModal()}
-function fliesTotal(){return 10+5*level}
-$('#advance').onclick=()=>{if(win&&level<3&&p===gate){progress.open=Math.max(progress.open,level+1);save();init(level+1);dlg.close()}}
+function fliesTotal(){return [0,15,20,25,25,25,12,25,0,25][level]}
+$('#advance').onclick=()=>{if(win&&level<9&&p===gate){progress.open=Math.max(progress.open,level+1);save();dlg.close();enter(level+1)}}
 document.querySelectorAll('#closet button').forEach((b,i)=>b.onclick=()=>{if(!b.disabled){progress.wear=i;save();menu()}})
-for(let b of document.querySelectorAll('#select button'))b.onclick=()=>{if(!b.disabled){init(+b.textContent);dlg.close()}}
+for(let b of document.querySelectorAll('#select button'))b.onclick=()=>{if(!b.disabled){dlg.close();enter(+b.textContent)}}
 $('#help').onclick=()=>show();$('#back').onclick=()=>dlg.close();$('#reset').onclick=()=>{init();dlg.close()};$('#act').onclick=()=>action()
 const dirs={ArrowLeft:-1,ArrowRight:1,ArrowUp:-W,ArrowDown:W,a:-1,d:1,w:-W,s:W}
-onkeydown=e=>{if(dlg.open)return;if(e.code==='Space'){e.preventDefault();if(!e.repeat)action()}if(dirs[e.key]){e.preventDefault();if(!e.repeat){held=dirs[e.key];active=true;path=[];move(p+held);next=tick+170}}}
+onkeydown=e=>{if(dlg.open||choice.open)return;if(e.code==='Space'){e.preventDefault();if(!e.repeat)action()}if(dirs[e.key]){e.preventDefault();if(!e.repeat){held=dirs[e.key];active=true;path=[];move(p+held);next=tick+170}}}
 onkeyup=e=>{if(dirs[e.key]===held)held=0};onblur=()=>{held=0;path=[]}
 for(let btn of document.querySelectorAll('#pad button')){
 btn.onpointerdown=e=>{
@@ -188,14 +233,16 @@ if(!floor.has(j)&&mobile.matches){
 let x=(e.clientX-b.left)*W/b.width-.5,y=(e.clientY-b.top)*H/b.height-.5
 j=D.map(d=>j+d).filter(i=>floor.has(i)&&dist(i,j)===1).sort((a,b)=>Math.hypot(X(a)-x,Y(a)-y)-Math.hypot(X(b)-x,Y(b)-y))[0]}
 if(!floor.has(j))return
-if(!k&&(room(j)||j===door)){say('Finde zuerst den goldenen Schlüssel.');return}
+if(battle){block();return}
+if(level===6&&!stage&&X(j)>=14){say('Erst links brauen und die grüne Schlange zähmen.');return}
+if(!k&&(room(j)||isDoor(j))){say('Finde zuerst den goldenen Schlüssel.');return}
 held=0;active=true
 let target=room(j)&&!cargo&&count<5?flies.findLast(f=>nearFly(f,(e.clientX-b.left)*W/b.width-.5,(e.clientY-b.top)*H/b.height-.5)<.59):null
 let give=potion&&!win&&snakes.some(b=>!b.friend&&j===b.pos)
 if(target)j=Math.round(target.y)*W+Math.round(target.x)
 path=route(p,j)
-if(!win&&(target&&nearFly(target)<=1.32&&room(p)||give&&dist(p,j)<=1.1&&p!==door||!target&&(cargo||count===5)&&j===pot&&dist(p,pot)<=1.1)){path=[];action(target);return}
-path.auto=!win&&(target||give||j===pot&&(cargo||count===5))
+if(!win&&(target&&nearFly(target)<=1.32&&room(p)||give&&dist(p,j)<=1.1&&p!==door||!target&&(cargo||count===5)&&j===cauldron()&&dist(p,cauldron())<=1.1)){path=[];action(target);return}
+path.auto=!win&&(target||give||j===cauldron()&&(cargo||count===5))
 path.target=target
 if(!path.length&&path.auto)action(target)}
 const ink='#201932',gold='#ffd358',mint='#64ffcf',white='#fff9df'
@@ -205,16 +252,32 @@ function sprite(rows,pal,z=2){rows.split('/').forEach((r,y)=>[...r].forEach((v,x
 const pal={x:ink,y:gold,w:white,p:'#9949dc',l:'#d68bff',b:'#29316d',f:'#ffca98',r:'#b84966',c:'#6cecff',g:mint}
 function star(x,y,col){rect(x-3,y,8,2,col);rect(x,y-3,2,8,col)}
 const costumes=[pal,{...pal,p:'#128956',l:'#a5ff75',b:'#09444b',y:'#fface8'},{...pal,p:'#e73824',l:'#ff9c2c',b:'#7c1242',r:'#ffdc82'},{...pal,p:'#218deb',l:'#93faff',b:'#33318e',y:'#f9ffff',r:'#e4efff'}]
+for(let i=4;i<=9;i++)costumes.push({...pal,p:['#b33669','#1394ab','#744fbc','#008e88','#536586','#9b286c'][i-4],l:['#ff9651','#a4feee','#e8aaff','#90ffba','#cfedff','#ffe092'][i-4],b:'#222044',r:i%2?'#ffcd76':'#672548'})
 function witch(){
 rect(3,28,26,4,ink)
 sprite('........xxx/......xxplx/.....xplpx/....xplpppx/...xpppppppx/...xyybybyyx/.xxppppppppxx..y/xllllllllllllx.y/..xrrffffrrx..yp/..xrfwfxffrx..y/..xrfxffxfrx.y/...xbfyffbxxy/..xbppyyppfyx/.xbplpbbppbx/xbbppyppyppbx/..xxx..xxx',costumes[progress.wear]);star(29,12,white)
 if(progress.wear===1){star(6,10,'#ffb2de');rect(5,10,3,3,gold)}
 if(progress.wear===2){rect(10,4,4,7,'#ff5b27');rect(12,1,2,8,gold)}
-if(progress.wear===3){for(let x of [9,15,21])rect(x,4,3,7,white);rect(9,9,15,3,'#9bffff')}}
+if(progress.wear===3){for(let x of [9,15,21])rect(x,4,3,7,white);rect(9,9,15,3,'#9bffff')}
+let outfit=costumes[progress.wear]
+if(level>=2){
+if(progress.form==='m'){rect(5,16,4,6,outfit.b);rect(21,16,4,6,outfit.b);rect(7,22,17,3,outfit.l);rect(10,26,10,5,outfit.b);rect(14,26,2,6,ink)}
+else{for(let x of [4,22]){rect(x,16,4,11,outfit.r);rect(x,24,4,2,gold)}rect(8,28,14,2,outfit.l)}}
+if(level>=3){rect(4,12,22,2,gold);rect(12,11,5,4,outfit.l)}
+if(level>=4){rect(9,21,3,2,'#ff8795');rect(18,21,3,2,'#ff8795');rect(14,22,3,1,ink)}
+if(level>=5){rect(2,26,3,5,gold);rect(24,26,3,5,gold)}
+if(level>=6)star(15,24,mint)
+if(level>=7){rect(19,1,7,3,outfit.l);rect(23,0,4,2,white)}
+if(level>=8){rect(3,22,6,4,gold);rect(21,22,6,4,gold)}
+if(level>=9)for(let i=0;i<3;i++)star(15+17*Math.cos(tick/440+i*2),16+15*Math.sin(tick/440+i*2),gold)
+}
 
 function item(a){
 if(a==='key'){rect(2,5,16,16,ink);rect(4,7,13,12,gold);rect(8,10,5,6,ink);rect(16,12,15,5,gold);rect(26,16,4,7,gold);rect(20,16,3,5,gold);star(5,6,white)}
 if(a==='net'){for(let i=0;i<10;i++)rect(3+i,28-i,4,3,gold);g.translate(8,1);sprite('..xxxxxxx./.xwwwwwwwx/xwcwcwcwcwx/xwcwcwcwcwx/xwwcwcwcwwx/.xwwcwcwwx/..xwwcwwx/...xwwwx/....xxx',pal)}
+if(a==='wing')sprite('...wwww....www/....cwwwwwwww/.....ccccwww/......ccww/......yy/.....yy/....yyyyy/....ybbbyyy/....yyyyyyy',pal)
+if(a==='cloak')sprite('......llll/.....lppppl/.....lxxxxl/.....plyylp/....pplyylpp/....pplpplpp/...pplpppplpp/..pplpppppplpp/..llllllllllll',pal)
+if(a==='lens')sprite('....yyyyy/...ywwcccy/..ywccccccy/..ywccccccy/..ycccccccy/...ycccccy/....yyyyyy/.........yy/..........yy/...........yy',pal)
 if(a==='gem')sprite('.....cccccc/...ccwwwwcccc/..cwwwwccccccc/..cccccccccccc/...cppllllppc/....cpllllpc/.....cpllp c/......cppc/.......cc',pal)
 if(a==='sword')sprite('.............ww/............wcw/...........wcw/..........wcw/.........wcw/........wcw/....y..wcw/....yywcw/.....yyw/.....pyy/....p..yy/...p/..y',pal)}
 function tile(i){
@@ -238,58 +301,107 @@ camera()
 for(let i=0;i<W*H;i++)at(i,()=>tile(i))
 for(let j of path)at(j,()=>rect(14,14,5,5,white))
 for(let [i,a] of items)at(i,()=>{if(a==='key'||a==='net'||dist(i,p)<2.6){rect(1,1,30,30,'#322447');item(a)}else if(Math.sin(tick/430+i)>.75)star(16,16,white)})
-if(win&&level<3)at(gate,()=>{
+if(win&&level<9)at(gate,()=>{
 rect(0,0,32,32,ink);rect(2,5,28,27,gold);rect(6,1,20,5,gold);rect(6,7,20,25,'#6136af');rect(9,10,14,22,'#ac68fa')
 rect(7,17,16,4,white);for(let i=0;i<4;i++){rect(15+i*2,11+i*2,4,4,white);rect(15+i*2,23-i*2,4,4,white)}
 star(6+Math.sin(tick/300)*4,4,white)})
-at(door,()=>{if(!k){rect(0,0,32,32,ink);for(let x=3;x<30;x+=7)rect(x,2,6,30,'#a85546');rect(10,6,12,13,gold);rect(13,9,6,9,ink);rect(7,14,18,12,gold);rect(14,17,4,6,ink)}else{rect(0,0,32,3,gold);rect(0,29,32,3,gold)}})
-at(pot,()=>{rect(3,27,26,4,'#ff8150');rect(4,10,24,17,ink);rect(7,15,17,8,'#393253');rect(1,7,30,6,ink);rect(4,7,24,4,mint);rect(8,15,4,5,'#8a79a7');for(let j=0;j<3;j++)rect(6+j*8,4-(tick/95+j*6)%17,4,4,mint)})
-if(tick<resultEnd)at(pot,()=>{for(let i=0;i<8;i++)star(16+21*Math.cos(i*.785),16+21*Math.sin(i*.785),result?mint:'#ff6969')})
-for(let f of flies)at(0,()=>{let t=tick/550+f.i;g.translate(Math.round(f.x*32),Math.round(f.y*32));let w=Math.round(8+3*Math.sin(t*5)),col=['#ff86be','#6befff','#fbbe51','#bd91ff','#86ee98'][f.i%5];for(let s of [-1,1]){g.save();g.translate(16,0);g.scale(s,1);rect(1,5,w+2,13,ink);rect(2,6,w,10,col);rect(2,17,w-1,8,col);rect(5,8,3,4,white);rect(4,19,3,3,gold);rect(3,4,2,3,ink);g.restore()}rect(14,9,4,14,ink)})
+for(let d of level===6?[door,leftDoor]:[door])at(d,()=>{if(!k){rect(0,0,32,32,ink);for(let x=3;x<30;x+=7)rect(x,2,6,30,'#a85546');rect(10,6,12,13,gold);rect(13,9,6,9,ink);rect(7,14,18,12,gold);rect(14,17,4,6,ink)}else{rect(0,0,32,3,gold);rect(0,29,32,3,gold)}})
+if(level===6)at(pass,()=>{rect(0,0,32,32,stage?'#47bc94':'#462742');for(let x=3;x<32;x+=7)rect(x,0,3,stage?5:32,gold)})
+if(level!==8)for(let vat of level===6?[pot,5*W+4]:[pot])at(vat,()=>{rect(3,27,26,4,'#ff8150');rect(4,10,24,17,ink);rect(7,15,17,8,'#393253');rect(1,7,30,6,ink);rect(4,7,24,4,vat===pot?mint:"#de99ff");rect(8,15,4,5,'#8a79a7');for(let j=0;j<3;j++)rect(6+j*8,4-(tick/95+j*6)%17,4,4,mint)})
+if(tick<resultEnd)at(cauldron(),()=>{for(let i=0;i<8;i++)star(16+21*Math.cos(i*.785),16+21*Math.sin(i*.785),result?mint:'#ff6969')})
+for(let f of flies)at(0,()=>{let t=tick/550+f.i;g.translate(Math.round(f.x*32),Math.round(f.y*32));let w=Math.round(8+3*Math.sin(t*5)),col=level===6&&!f.side?['#c8a9ff','#a1bfff','#ffefff'][f.i%3]:['#ff86be','#6befff','#fbbe51','#bd91ff','#86ee98'][f.i%5];for(let s of [-1,1]){g.save();g.translate(16,0);g.scale(s,1);rect(1,5,w+2,13,ink);rect(2,6,w,10,col);rect(2,17,w-1,8,col);rect(5,8,3,4,white);rect(4,19,3,3,gold);rect(3,4,2,3,ink);g.restore()}rect(14,9,4,14,ink);if(radar&&f.v)star(16,3,gold)})
 for(let b of snakes){
 let snake=b.pos,trail=b.trail,skin=tick<b.cold?'#56caff':b.color
 for(let j=trail.length-1;j>=0;j--)at(trail[j],()=>{rect(3,4,26,25,ink);rect(5,5,22,21,skin);rect(7,7,18,4,'#ffffff58');rect(10,14,12,6,"#ffffff55")})
 at(snake,()=>{for(let x of [6,19]){rect(x,13,7,8,white);rect(x+2,15,4,5,ink)}rect(13,23,6,7,'#ec456b')
 for(let a=0;a<4;a++){let x=1+a*8;rect(x,-6,7,14,ink);if(b.friend){rect(x+1,-2,5,4,'#ff659e');rect(x+2,2,3,2,'#ff659e')}else{rect(x+2,-5,3,7,gold);rect(x+2,4,3,3,gold)}}})
 }
-at(p,()=>{witch();if(tick<flash){g.translate(12,-10);item('net')}})
+at(p,()=>{if(tick<cloak)g.globalAlpha=.55;witch();if(tick<flash){g.translate(12,-10);item('net')}})
 if(cargo||potion&&!win)at(p,()=>{rect(20,-6,16,16,ink);if(cargo){rect(22,-3,5,10,gold);rect(29,-3,5,10,gold)}else{rect(26,-5,4,6,gold);rect(23,0,10,8,mint)}})
+if(bird&&!win)at(bird.pos,()=>{
+rect(2,24,28,6,'#26193299')
+for(let side of [-1,1]){g.save();g.translate(16,13);g.scale(side,1);for(let i=0;i<5;i++){let h=-i*(1+Math.sin(tick/140));rect(i*4,h,5,10-i,'#3b2136');rect(i*4,h,5,3,'#925747')}g.restore()}
+rect(9,7,14,14,ink);rect(10,6,12,9,white);rect(14,1,9,10,'#f19576');rect(19,3,3,3,ink);rect(22,6,7,4,gold)})
+if(level===8&&!win)at(pot,()=>{star(16,16,gold);rect(6,23,20,3,'#ff6974')})
 $('#act').textContent=win?'♥ Freunde':potion?'Trank geben':cargo?'Falter prüfen':count===5?'Trank abfüllen':'Kescher'
-if(win)$('#act').textContent=level<3?'Zum Tor':'Verkleidung'
+if(win)$('#act').textContent=level<9?'Zum Tor':'Verkleidung'
 let effects=snakes.map(b=>b.friend?'♥ '+b.name:(level===3&&!potion?b.name+' ⚔'+b.shield:'')+(tick<b.cold?' ❄'+Math.ceil((b.cold-tick)/1000)+'s':'')).filter(Boolean)
-$('#bag').textContent='Level '+level+' · '+(k?'✓':'○')+' Schlüssel · '+(n?'✓':'○')+' Kescher · Zutaten '+count+'/5'+(cargo?' · Falter im Netz':'')+(level<3&&!potion?' · Schutz '+shared:'')+(effects.length?' · '+effects.join(' · '):'')
+$('#bag').textContent='Level '+level+' · '+(k?'✓':'○')+' Schlüssel · '+(n?'✓':'○')+' Kescher · Zutaten '+count+'/5'+(cargo?' · Falter im Netz':'')+(level!==3&&level!==9&&!potion?' · Schutz '+shared:'')+(effects.length?' · '+effects.join(' · '):'')
 $('#msg').textContent=win?(remaining.size?'Bunt '+(total-remaining.size)+'/'+total+' · Noch '+remaining.size+' Felder für '+names[level]:'★ Alles bunt! '+names[level]+' freigeschaltet.'):tick<until?notice:potion?'Gib '+nearest().name+' den Trank am Kopf.':cargo?'Zum Kessel! Lass deinen Falter prüfen.':count===5?'Fülle den Trank am Kessel ab.':!k&&!n?'Finde Schlüssel und Kescher!':!k?'Such den Schlüssel oben links.':!n?'Such den Kescher unten rechts.':!room(p)?'Geh durch die Tür oben rechts.':'Fang einen Falter und bring ihn zum Kessel!'
+if(level===5&&!win)$('#bag').textContent+=' · Geier '+(bird?'Zeile '+bird.y:Math.ceil((birdAt-tick)/1000)+' s')
+if(level===6&&!win){
+$('#bag').textContent+=stage?' · Sonnentrank':' · Mondtrank'
+if(tick>=until&&!potion&&!cargo&&count<5)$('#msg').textContent=!k||!n?'Schlüssel und Kescher sind links.':stage?'Fang Sonnenfalter in der rechten Küche.':'Fang Mondfalter in der linken Küche.'}
+if(level===7){if(tick<cloak)$('#bag').textContent+=' · Tarnung '+Math.ceil((cloak-tick)/1000)+' s';if(tick<fast)$('#bag').textContent+=' · Tempo '+Math.ceil((fast-tick)/1000)+' s'}
+if(level===8&&!win){
+$('#bag').textContent='Level 8 · '+(k?'✓':'○')+' Schlüssel · Schwerter '+shared+(battle?' · Abwehr '+battle.hits+'/3':'')
+$('#act').textContent=battle?'Abwehren':'Duell'
+if(tick>=until)$('#msg').textContent=k?'Geh zum Duell oben rechts.':intro[8]
+if(battle){let age=tick-battle.start
+$('#msg').textContent=age>=1550?'JETZT ABWEHREN!':age<900&&tick<until?notice:'Warte auf Grün …'
+at(pot,()=>{rect(-76,-10,184,22,ink);rect(-72,-6,176,14,'#984664');rect(42,-6,62,14,mint);rect(-72+age/2400*176,-9,4,20,white)})}}
 }
+function beginFight(){
+path=[];held=0;battle={start:tick,hits:0};p=pot+W*2
+let b=snakes[0];b.pos=pot-2*W;b.trail=[b.pos];b.cold=0
+}
+function strike(){
+if(shared){shared--;battle.start=tick;say('Ein Schwert hat dich gerettet!')}
+else{battle=null;held=0;path=[];p=start;snakes[0].pos=nest;snakes[0].trail=[nest];grace=tick+3000;say('Zurück zum Start! Du kannst es erneut versuchen.')}}
+function block(){
+let age=tick-battle.start
+if(age<400)return
+if(age<1550||age>2400){strike();return}
+battle.start=tick;until=0
+if(++battle.hits===3){battle=null;snakes[0].friend=true;win=true;floor.add(gate);show(true)}}
+function flyBird(){
+if(level!==5||win)return
+if(tick>=birdAt){bird={y:1+Math.floor(Math.random()*15),born:birdAt};birdAt+=30000}
+if(!bird)return
+let x=Math.floor((tick-bird.born)/475)
+if(x>=W){bird=null;return}
+bird.pos=bird.y*W+x
+if(bird.pos===p&&p!==start){p=start;held=0;path=[];grace=tick+2500;say('Der Geier hat dich erwischt!')}}
 let last=0
 function frame(t){let dt=Math.min(60,t-last);last=t
-if(!dlg.open&&!document.hidden){
+if(!dlg.open&&!choice.open&&!document.hidden){
 tick+=dt;flutter()
-if((held||path.length)&&tick>=next){next=tick+135;move(held?p+held:path.shift());if(!path.length&&path.auto){path.auto=false;action(path.target)}}
+if((held||path.length)&&tick>=next){next=tick+(tick<fast?68:135);move(held?p+held:path.shift());if(!path.length&&path.auto){path.auto=false;action(path.target)}}
+flyBird()
+if(battle&&tick-battle.start>2400)strike()
 hit()
 for(let b of snakes){
+if(battle)break
 if(tick<b.cold||(b.delay-=dt)>0)continue
 let j
 if(b.friend){
 b.delay=125
-let leader=snakes.find(a=>a.friend)
+let friends=snakes.filter(a=>a.friend),leader=friends[Math.max(0,friends.indexOf(b)-1)]
 let goal=b===leader?p:leader.pos
-if(room(goal)||goal===door)goal=door-1
+if(room(goal)||isDoor(goal))goal=level===6&&X(goal)<14?leftDoor+1:door-1
+if(level===6){leader=b;goal=p;if(X(b.pos)<14&&X(p)>=14)goal=pass-1;else if(X(b.pos)>14&&X(p)<=14)goal=pass+1;else if(room(p)||isDoor(p))goal=X(p)<14?leftDoor+1:door-1}
 let steps=route(b.pos,goal===start?start+1:goal,true)
 if(steps.length>(b===leader?(p===start?0:1):3))j=steps[0]
 }else{
-b.delay=b===snakes[0]?475:525
-if(b.pos===stops[b.patrol])b.patrol=(b.patrol+1)%stops.length
-let goal=room(p)||p===door||p===start||tick<grace?stops[b.patrol]:p
+b.delay=level===5||b===snakes[0]?475:525
+if(level!==6&&b.pos===stops[b.patrol])b.patrol=(b.patrol+1)%stops.length
+let goal=room(p)||isDoor(p)||p===start||tick<grace||tick<cloak?stops[b.patrol]:p
+if(level===6){
+let left=X(b.home)<14
+let local=left?[3*W+11,13*W+3,15*W+13]:[3*W+19,13*W+27,15*W+15]
+if(b.pos===local[b.patrol%3])b.patrol=(b.patrol+1)%3
+goal=room(p)||isDoor(p)||p===start||p===pass||tick<grace||left!==(X(p)<14)?local[b.patrol%3]:p}
 if(!(potion&&goal===p&&dist(p,b.pos)<=1.1)){
 j=route(b.pos,goal,true)[0]
 if(snakes.some(a=>a!==b&&a.pos===j)&&j!==p){
-let alt=D.map(d=>b.pos+d).filter(i=>floor.has(i)&&i!==door&&i!==start&&dist(i,b.pos)===1&&!snakes.some(a=>a.pos===i))
+let alt=D.map(d=>b.pos+d).filter(i=>floor.has(i)&&!isDoor(i)&&(level!==6||i!==pass)&&i!==start&&dist(i,b.pos)===1&&!snakes.some(a=>a.pos===i))
 j=alt.find(i=>!b.trail.includes(i))||alt[0]}}}
 if(j!==undefined){b.pos=j;b.trail.unshift(j);b.trail.length=Math.min(5,b.trail.length);hit()}}
 draw()}
 requestAnimationFrame(frame)}
 requestAnimationFrame(frame)
 </script></html>
+
 
 
 
